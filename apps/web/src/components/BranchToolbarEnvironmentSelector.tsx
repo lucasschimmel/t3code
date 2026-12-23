@@ -92,7 +92,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           kind={activeEnvironment?.machine ?? "server"}
           className="size-3 shrink-0"
         />
-        <ComposerContextLabel keepWhenCompact>
+        <ComposerContextLabel keepWhenCompact="wide">
           <span dir={activeEnvironment ? textDirection(activeEnvironment.label) : undefined}>
             {activeEnvironment?.label ?? gt`Run on`}
           </span>
@@ -147,7 +147,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             className="size-3 shrink-0"
           />
         )}
-        <ComposerContextLabel keepWhenCompact>
+        <ComposerContextLabel keepWhenCompact="wide">
           <span dir={triggerLabel ? textDirection(triggerLabel) : undefined}>
             <SelectValue />
           </span>

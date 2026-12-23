@@ -939,7 +939,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       className="text-foreground/70 dark:text-muted-foreground"
     >
       <div className="flex min-h-7 min-w-10 shrink items-center gap-0.5 sm:min-h-6">
-        {showGitControls ? (
+        {showWorkspaceMode || (showGitControls && showEnvironmentIndicator) ? (
           <div className="flex min-w-0 @xl/composer-surface:hidden">
             <RunContextSelector {...runContextProps} />
           </div>
@@ -970,7 +970,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             label={activeProject.workspaceRoot}
             render={
               <span
-                className="inline-flex h-7 max-w-1/2 min-w-0 shrink-0 items-center gap-1.5 border border-transparent px-1.75 text-foreground/85 @xl/composer-surface:max-w-none text-sm sm:h-6 sm:text-xs"
+                className="inline-flex h-7 min-w-0 items-center gap-1.5 border border-transparent px-1.75 text-foreground/85 @xl/composer-surface:shrink-0 text-sm sm:h-6 sm:text-xs"
                 data-composer-context-control
               />
             }
