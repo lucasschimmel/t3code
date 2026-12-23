@@ -1956,11 +1956,11 @@ body {
   font-variant-ligatures: none;
 }
 
-/* Lighter default icon stroke. In the base layer so stroke-* utilities still win; any
-   CSS beats lucide's stroke-width="2" attribute. */
+/* Match the few stroked Lucide icons to Phosphor's regular weight. In the base layer so
+   stroke-* utilities still win; any CSS beats lucide's stroke-width="2" attribute. */
 @layer base {
   :where(svg.lucide[stroke-width="2"]) {
-    stroke-width: 1.75;
+    stroke-width: 1.5;
   }
 
   /* Chromium 151-153 reshapes edited text from a reused prefix, so ligatures

@@ -501,6 +501,13 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: {
       tsconfigPaths: true,
+      // Dev resolves a pre-bundled package before tsconfig paths, so this one needs an alias.
+      alias: [
+        {
+          find: /^lucide-react$/,
+          replacement: `${import.meta.dirname}/src/lib/phosphorIcons.ts`,
+        },
+      ],
       dedupe: ["react", "react-dom"],
     },
     // Dev transforms default to esnext, so Safari gets `using` it cannot parse.
