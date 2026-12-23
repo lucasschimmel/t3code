@@ -5,6 +5,13 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import { macOfficeUnpackPatterns } from "./lib/mac-update-assets.ts";
+import {
+  type BunStageInput,
+  createBunStageInstallArgs,
+  createBunStageManifestFields,
+  resolveBunExcludedPackages,
+  usesBun,
+} from "./lib/bun-stage.ts";
 // plist is CommonJS; Node cannot load its named exports from an ES module.
 import Plist from "plist";
 
@@ -2245,7 +2252,10 @@ const findStorePackageDirectory = Effect.fn("findStorePackageDirectory")(functio
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const storeDir = path.join(repoRoot, "node_modules/.pnpm");
+  const storeDir = path.join(
+    repoRoot,
+    usesBun(rootPackageJson.packageManager) ? "node_modules/.bun" : "node_modules/.pnpm",
+  );
   const exists = (candidate: string) =>
     fs.exists(candidate).pipe(Effect.orElseSucceed(() => false));
   if (!(yield* exists(storeDir))) return null;
@@ -3274,6 +3284,33 @@ export const packWindowsServerAsar = Effect.fn("packWindowsServerAsar")(function
   }
 });
 
+const installStagedDependencies = Effect.fn("installStagedDependencies")(function* (input: {
+  readonly cwd: string;
+  readonly dependencies: Record<string, unknown>;
+  readonly stage: BunStageInput;
+  readonly label: string;
+  readonly verbose: boolean;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bun = usesBun(rootPackageJson.packageManager);
+  const installCommand = yield* resolveSpawnCommand(
+    bun ? "bun" : "vp",
+    bun ? [...createBunStageInstallArgs(input.stage)] : [...STAGE_INSTALL_ARGS],
+  );
+  yield* runCommand(
+    ChildProcess.make(installCommand.command, installCommand.args, {
+      cwd: input.cwd,
+      shell: installCommand.shell,
+    }),
+    { label: input.label, verbose: input.verbose },
+  );
+  if (!bun) return;
+  for (const name of resolveBunExcludedPackages(input.stage.overrides, input.dependencies)) {
+    yield* fs.remove(path.join(input.cwd, "node_modules", name), { recursive: true, force: true });
+  }
+});
+
 export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(function* (input: {
   readonly stageRoot: string;
   readonly repoRoot: string;
@@ -3310,7 +3347,17 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     packageManager: rootPackageJson.packageManager,
     dependencies: sidecarDependencies,
   };
-  const sidecarPackageJsonString = yield* encodeJsonString(sidecarPackageJson);
+  const sidecarStage: BunStageInput = {
+    platform: "win",
+    arch: input.arch,
+    allowBuilds: input.allowBuilds,
+    patchedDependencies: sidecarPatchedDependencies,
+    overrides: input.overrides,
+  };
+  const sidecarPackageJsonString = yield* encodeJsonString({
+    ...sidecarPackageJson,
+    ...(usesBun(rootPackageJson.packageManager) ? createBunStageManifestFields(sidecarStage) : {}),
+  });
   yield* fs.writeFileString(
     path.join(serverStageDir, "package.json"),
     `${sidecarPackageJsonString}\n`,
@@ -3336,14 +3383,13 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
   }
 
   yield* Effect.log("[desktop-artifact] Installing server sidecar runtime externals...");
-  const installCommand = yield* resolveSpawnCommand("vp", [...STAGE_INSTALL_ARGS]);
-  yield* runCommand(
-    ChildProcess.make(installCommand.command, installCommand.args, {
-      cwd: serverStageDir,
-      shell: installCommand.shell,
-    }),
-    { label: "vp install --prod (server sidecar)", verbose: input.verbose },
-  );
+  yield* installStagedDependencies({
+    cwd: serverStageDir,
+    dependencies: sidecarDependencies,
+    stage: sidecarStage,
+    label: "install --prod (server sidecar)",
+    verbose: input.verbose,
+  });
 
   yield* pruneOnnxBindings(serverStageDir, "win", input.arch);
   yield* pruneCursorSdkBuilds(serverStageDir);
@@ -4249,7 +4295,17 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     },
   };
 
-  const stagePackageJsonString = yield* encodeJsonString(stagePackageJson);
+  const appStage: BunStageInput = {
+    platform: options.platform,
+    arch: options.arch,
+    allowBuilds: workspaceAllowBuilds,
+    patchedDependencies: stagePatchedDependencies,
+    overrides: resolvedOverrides,
+  };
+  const stagePackageJsonString = yield* encodeJsonString({
+    ...stagePackageJson,
+    ...(usesBun(rootPackageJson.packageManager) ? createBunStageManifestFields(appStage) : {}),
+  });
   yield* fs.writeFileString(path.join(stageAppDir, "package.json"), `${stagePackageJsonString}\n`);
   const stageWorkspaceConfig = createStageWorkspaceConfig({
     platform: options.platform,
@@ -4269,14 +4325,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   yield* Effect.log("[desktop-artifact] Installing staged production dependencies...");
-  const installCommand = yield* resolveSpawnCommand("vp", [...STAGE_INSTALL_ARGS]);
-  yield* runCommand(
-    ChildProcess.make(installCommand.command, installCommand.args, {
-      cwd: stageAppDir,
-      shell: installCommand.shell,
-    }),
-    { label: "vp install --prod", verbose: options.verbose },
-  );
+  yield* installStagedDependencies({
+    cwd: stageAppDir,
+    dependencies: stageDependencies,
+    stage: appStage,
+    label: "install --prod",
+    verbose: options.verbose,
+  });
   yield* stageClerkPasskeyNativeBinaries(stageAppDir, options.platform, options.arch);
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
   if (options.platform !== "win") {
