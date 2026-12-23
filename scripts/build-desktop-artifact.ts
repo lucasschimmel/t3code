@@ -3427,6 +3427,9 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   const path = yield* Path.Path;
   const pendingDirectories = [root];
   let count = 0;
+  // Only native Windows hosts generate this cache, one small file per server module;
+  // upstream cross-builds skip it, so the file budget does not account for it.
+  const compileCache = path.join(root, "resources", "server-compile-cache");
 
   while (pendingDirectories.length > 0) {
     const directory = pendingDirectories.pop();
@@ -3436,7 +3439,7 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
-        pendingDirectories.push(entryPath);
+        if (entryPath !== compileCache) pendingDirectories.push(entryPath);
       } else if (kind === "File") {
         count += 1;
       }
