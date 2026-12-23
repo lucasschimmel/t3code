@@ -178,9 +178,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           scopedProjectGroups:
             hasEnvironmentFilter && visibleGroups.length === 1
               ? visibleGroups
-              : settings.boringSidebarEnabled
-                ? []
-                : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
+              : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
           viewed: activeThread ?? activeDraftThread,
         });
         if (scopedProjectRef) {

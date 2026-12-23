@@ -289,6 +289,7 @@ import {
 } from "./CommandPaletteResults";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
+import { SIDEBAR_GROUP_BY_OPTIONS } from "./sidebar/SidebarViewMenu";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
@@ -550,7 +551,7 @@ function OpenCommandPaletteDialog(props: {
     if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const sidebarGroupBy = useClientSettings((settings) => settings.sidebarGroupBy);
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
@@ -2030,17 +2031,27 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(themeEditorItem);
 
   actionItems.push({
-    kind: "action",
-    value: "action:toggle-boring-sidebar",
-    title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
-    searchTerms: [
-      "toggle boring sidebar",
-      "group by project",
-      "project folders",
-      gt`Boring sidebar (group by project)`,
-    ],
+    kind: "submenu",
+    value: "action:group-sidebar",
+    title: gt`Group sidebar threads by…`,
+    searchTerms: ["group by project", "project folders", "status", "environment", "date"],
     icon: <FolderIcon className={ITEM_ICON_CLASS} />,
-    run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
+    addonIcon: <FolderIcon className={ADDON_ICON_CLASS} />,
+    groups: [
+      {
+        value: "group-sidebar",
+        label: gt`Group sidebar threads by…`,
+        items: SIDEBAR_GROUP_BY_OPTIONS.map((option) => ({
+          kind: "action",
+          value: `action:group-sidebar:${option.value}`,
+          searchTerms: [option.value],
+          title: messages(option.label),
+          disabled: option.value === sidebarGroupBy,
+          icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+          run: async () => updateClientSettings({ sidebarGroupBy: option.value }),
+        })),
+      },
+    ],
   });
 
   if (environments.some((environment) => environment.serverConfig !== null)) {

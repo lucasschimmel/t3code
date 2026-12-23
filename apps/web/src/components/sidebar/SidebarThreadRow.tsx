@@ -876,12 +876,51 @@ export function ThreadTopStatusLabel(props: {
   );
 }
 
+/** A one-line row's status: what needs the user is spelled out, the rest pairs its icon with a time. */
+function CompactThreadStatus(props: {
+  topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
+  status: ThreadListStatus;
+  thread: SidebarThreadSummary;
+}) {
+  const { topStatus, status, thread } = props;
+  const startedAt =
+    status === "preparing" || status === "working"
+      ? resolveWorkingStartedAt(thread)
+      : status === "waiting"
+        ? (thread.latestRun?.completedAt ?? null)
+        : null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-xs font-medium tabular-nums",
+        topStatus.className,
+      )}
+    >
+      <TopStatusIcon icon={topStatus.icon} />
+      {startedAt !== null ? (
+        <WorkingDuration environmentId={thread.environmentId} startedAt={startedAt} />
+      ) : topStatus.icon === "done" || topStatus.icon === "woke" || status === "failed" ? (
+        <span className="font-normal text-secondary-label">
+          <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+        </span>
+      ) : (
+        topStatus.label
+      )}
+    </span>
+  );
+}
+
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
-  // "folder" is a one-line row inside a boring sidebar project folder;
-  // "folder-multiline" adds the card's top and bottom line items under it.
-  // "outline" is a row under a thread group.
+  // "folder" is a one-line row; "folder-multiline" adds the card's top and bottom line items
+  // under it. "outline" is a row under a thread group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
+  /** Keeps every variant but "card" to one line that ends in the model and the time. */
+  compact?: boolean | undefined;
+  /** "folder" rows outside a project folder: draws the project's icon in place of the indent. */
+  showProject?: boolean | undefined;
+  /** Compact rows: marks a thread that runs on another machine. */
+  showEnvironment?: boolean | undefined;
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1877,8 +1916,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   if (variant !== "card") {
     const outline = variant === "outline";
-    const multiline = variant === "folder-multiline" || outline;
-    const inFolder = variant === "folder" || multiline;
+    const compact = props.compact === true;
+    const multiline = variant === "folder-multiline" || (outline && !compact);
+    const inFolder = variant === "folder" || variant === "folder-multiline" || outline;
+    const nested = inFolder && !props.showProject;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1888,9 +1929,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? outline
           ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
-        : outline
-          ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+        : compact
+          ? "[contain-intrinsic-size:auto_--spacing(8)]"
+          : outline
+            ? "[contain-intrinsic-size:auto_--spacing(6)]"
+            : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
@@ -1968,9 +2011,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 outline && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
-                  : "flex h-9 items-center gap-2.5 px-2.5",
+                  : cn("flex items-center px-2.5", compact ? "h-8 gap-1.5" : "h-9 gap-2.5"),
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : nested && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1984,11 +2027,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {inFolder || !shows("projectIcon") ? null : (
+            {nested || !shows("projectIcon") ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
-                  (!props.isActive || variantAction === "unsettle") &&
+                  !inFolder &&
+                    (!props.isActive || variantAction === "unsettle") &&
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
               >
@@ -2004,7 +2048,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {outline && shows("projectIcon") ? projectFavicon : null}
             {draftIndicator}
             {title}
-            {outline ? (
+            {outline && multiline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
                 {titleLineItems}
@@ -2021,13 +2065,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 <T>Regenerating title</T>
               </span>
             ) : null}
+            {compact ? (
+              <span className="flex shrink-0 items-center gap-1.5">
+                {props.showEnvironment ? compactEnvironment : null}
+                <span className="hidden max-w-24 truncate text-2xs text-secondary-label @min-[22rem]/thread-list:inline">
+                  {modelLabel}
+                </span>
+                {providerIcon}
+              </span>
+            ) : null}
             {sortable?.isDragging ? (
               dragDestination
             ) : (
               <span
                 className={cn(
                   "relative flex h-6 shrink-0 items-center justify-end",
-                  outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
+                  compact ? "min-w-7" : outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
@@ -2055,6 +2108,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
+                  ) : compact && (inFolder || isWokeStatus) && topStatus ? (
+                    <CompactThreadStatus topStatus={topStatus} status={status} thread={thread} />
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
@@ -2067,7 +2122,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <TopStatusIcon icon={topStatus.icon} />
                       {outline ? null : topStatus.label}
                     </span>
-                  ) : outline ? null : (
+                  ) : outline && !compact ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel
                         timestamp={

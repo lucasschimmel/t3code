@@ -32,8 +32,8 @@ export function SidebarNavigationSettings() {
       devicePreference
       description={
         <T>
-          Choose which links appear in the sidebar. Settings always stays visible. Saved on this
-          device.
+          Choose which links appear in the account menu and thread details. Settings always stays
+          visible. Saved on this device.
         </T>
       }
       resetAction={

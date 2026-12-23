@@ -74,11 +74,20 @@ While the setting is off for a machine, its threads list as normal threads on ev
 
 Mobile cannot start a thread in a group, drag threads, or add several selected threads to a group; use web or desktop for those. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
-### Group threads by project (beta)
+### Group, sort, and filter threads
 
-Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project chosen.
+On web and desktop, active threads show on one line each, in a folder per project. Open **View options** in the sidebar header to change this. Your choices stay on this device.
 
-On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
+- **Group by**: folder (one per project), status, environment, last activity date, or nothing. Status puts threads that need you first, then failed, working, unread, and idle ones.
+- **Sort by**: the order inside each group.
+- **Last activity**: hides threads that have been quiet for longer than the period you pick. A notice above the list says how many are hidden.
+- **Rows**: **One line**, or **Detailed** for the larger cards.
+
+Pinned threads stay above the groups; Snoozed and Settled stay below. To reorder threads by hand, use the Working section, or see [thread groups](#thread-groups-beta) among active threads, set **Group by** to **None** and **Sort by** to **Manual**.
+
+When threads are grouped by project, drop a thread on another project's folder to open **Move to project…** with that project chosen. Set **Folder order** to **Manual** to drag a project heading onto another one. Pinned projects stay above unpinned projects.
+
+On mobile, enable **Settings → Labs → Boring sidebar (group by project)** to group active threads into project folders.
 
 ## Settle, snooze, and archive
 

@@ -98,6 +98,19 @@ export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
+const SidebarGroupBy = Schema.Literals(["project", "status", "environment", "date", "none"]);
+export type SidebarGroupBy = typeof SidebarGroupBy.Type;
+
+// "manual" is the order threads are dragged into, which only an ungrouped list can show.
+const SidebarSortBy = Schema.Literals(["updated_at", "created_at", "title", "manual"]);
+export type SidebarSortBy = typeof SidebarSortBy.Type;
+
+const SidebarActivityWindow = Schema.Literals(["all", "1d", "3d", "7d", "30d"]);
+export type SidebarActivityWindow = typeof SidebarActivityWindow.Type;
+
+const SidebarRowDensity = Schema.Literals(["compact", "detailed"]);
+export type SidebarRowDensity = typeof SidebarRowDensity.Type;
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -610,9 +623,17 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  boringSidebarMultilineRows: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
+  sidebarGroupBy: SidebarGroupBy.pipe(
+    Schema.withDecodingDefault(Effect.succeed("project" as const)),
+  ),
+  sidebarSortBy: SidebarSortBy.pipe(
+    Schema.withDecodingDefault(Effect.succeed("updated_at" as const)),
+  ),
+  sidebarActivityWindow: SidebarActivityWindow.pipe(
+    Schema.withDecodingDefault(Effect.succeed("all" as const)),
+  ),
+  sidebarRowDensity: SidebarRowDensity.pipe(
+    Schema.withDecodingDefault(Effect.succeed("compact" as const)),
   ),
   threadPopoutWindowsEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -713,8 +734,6 @@ export type ClientSettings = typeof ClientSettingsSchema.Type;
 
 /** Labs toggles saved on the client. Full telemetry reports the names of those that are on. */
 export const CLIENT_LABS_SETTING_KEYS = [
-  "boringSidebarEnabled",
-  "boringSidebarMultilineRows",
   "sidebarThreadGroupTint",
   "threadPopoutWindowsEnabled",
 ] as const satisfies ReadonlyArray<keyof ClientSettings>;
