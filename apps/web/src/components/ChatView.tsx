@@ -415,8 +415,6 @@ import {
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
-  shouldShowComposerContextStrip,
-  shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
   getProviderStatusDismissalKey,
@@ -436,6 +434,7 @@ import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
+import { ComposerStatusPills } from "./chat/ComposerStatusPills";
 import { hasAvailableCompactionProvider } from "./chat/compaction.logic";
 import {
   deriveLatestContextWindowSnapshot,
@@ -1509,14 +1508,6 @@ export default function ChatView(props: ChatViewProps) {
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
   const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
-  const activeEnvironmentOption =
-    logicalProjectEnvironments.find(
-      (environment) => environment.environmentId === activeThread?.environmentId,
-    ) ?? null;
-  const showComposerEnvironmentIndicator = shouldShowEnvironmentIndicator({
-    activeEnvironment: activeEnvironmentOption,
-    canPickEnvironment: hasMultipleEnvironments,
-  });
 
   const pullRequestLinking = usePullRequestLinking(environmentId);
   // Best effort: the thread already exists, so a failed link is only logged.
@@ -2177,15 +2168,14 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
+  const showComposerContextStrip = !embedded && activeProject !== null && composerMounted;
+  const [composerControlsHost, setComposerControlsHost] = useState<HTMLDivElement | null>(null);
+  const composerUsage = {
+    providerInstanceId: activeProviderInstanceId,
+    model: activeUsageModel,
+    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+    contextWindow: activeContextWindow,
+  };
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -4476,7 +4466,7 @@ export default function ChatView(props: ChatViewProps) {
                       onOpenThread={onOpenRelatedThreadStable}
                     />
                     <div className="relative">
-                      <ComposerSurface.Shell contextRow={showComposerContextStrip}>
+                      <ComposerSurface.Shell contextRow={composerMounted}>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
                           aria-busy={queuedRunEdit.isSaving}
@@ -4627,9 +4617,8 @@ export default function ChatView(props: ChatViewProps) {
                                   (activeThreadShell ?? activeThread)?.pullRequests
                                 }
                                 onComposerOverlayHeightChange={publishComposerOverlayHeightStable}
-                                permissionsShownInStrip={
-                                  showComposerContextStrip && !isServerThread
-                                }
+                                permissionsShownInStrip={showComposerContextStrip}
+                                controlsHost={composerControlsHost}
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}
@@ -4688,8 +4677,8 @@ export default function ChatView(props: ChatViewProps) {
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                             className="relative z-0"
                           >
-                            {showComposerContextStrip && (
-                              <div className="pointer-events-auto">
+                            {showComposerContextStrip ? (
+                              <ComposerSurface.Tray className="pointer-events-auto">
                                 <BranchToolbar
                                   forceNewWorktree={multipleModelSelections !== null}
                                   ref={branchToolbarRef}
@@ -4731,30 +4720,46 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
-                                  {...(isServerThread
-                                    ? {}
-                                    : {
-                                        trailing: (
-                                          <ComposerContextPermissions
-                                            environmentId={environmentId}
-                                            runtimeMode={runtimeMode}
-                                            supportedRuntimeModes={draftSupportedRuntimeModes(
-                                              activeProviderStatus?.supportedRuntimeModes,
-                                              multipleModelSelections,
-                                              providerStatuses,
-                                            )}
-                                            instanceId={draftRuntimeModeLimitsInstance(
-                                              activeProviderStatus?.instanceId,
-                                              multipleModelSelections,
-                                            )}
-                                            cwd={gitCwd}
-                                            onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                          />
-                                        ),
-                                      })}
+                                  hideProject={activeProjectIsScratch}
+                                  trailing={
+                                    <div className="ms-auto flex max-w-3/5 min-w-0 shrink-0 items-center gap-0.5">
+                                      <div ref={setComposerControlsHost} className="flex min-w-0" />
+                                      <ComposerContextPermissions
+                                        environmentId={environmentId}
+                                        runtimeMode={runtimeMode}
+                                        supportedRuntimeModes={draftSupportedRuntimeModes(
+                                          activeProviderStatus?.supportedRuntimeModes,
+                                          multipleModelSelections,
+                                          providerStatuses,
+                                        )}
+                                        instanceId={draftRuntimeModeLimitsInstance(
+                                          activeProviderStatus?.instanceId,
+                                          multipleModelSelections,
+                                        )}
+                                        cwd={gitCwd}
+                                        onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                      />
+                                    </div>
+                                  }
                                 />
-                              </div>
-                            )}
+                                <ComposerStatusPills
+                                  environmentId={environmentId}
+                                  cwd={gitCwd}
+                                  usage={composerUsage}
+                                  statusCwd={isGitRepo && isServerThread ? gitStatusCwd : null}
+                                  onOpenChanges={openChangesFromThreadPanelStable}
+                                />
+                              </ComposerSurface.Tray>
+                            ) : composerMounted ? (
+                              <ComposerSurface.Tray className="pointer-events-auto">
+                                <ComposerSurface.ContextStrip>
+                                  <div
+                                    ref={setComposerControlsHost}
+                                    className="flex min-w-0 flex-1"
+                                  />
+                                </ComposerSurface.ContextStrip>
+                              </ComposerSurface.Tray>
+                            ) : null}
                           </div>
                         </div>
                       </ComposerSurface.Shell>
@@ -4859,12 +4864,7 @@ export default function ChatView(props: ChatViewProps) {
                   onAddProjectScript={saveProjectScriptStable}
                   onUpdateProjectScript={updateProjectScriptStable}
                   onDeleteProjectScript={deleteProjectScriptStable}
-                  usage={{
-                    providerInstanceId: activeProviderInstanceId,
-                    model: activeUsageModel,
-                    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                    contextWindow: activeContextWindow,
-                  }}
+                  usage={composerUsage}
                   taskList={detailsTaskList}
                 />
 
